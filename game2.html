@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>女义词改改对</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa7bf;
+      --accent:#57a3ff;
+      --accent-2:#7de3a8;
+      --tile-bg:#0b1626;
+      --tile-border:rgba(255,255,255,0.04);
+    }
+    html,body{height:100%;margin:0}
+    body{
+      background:linear-gradient(180deg,#071021 0%,#081426 60%);
+      color:var(--muted);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,'微软雅黑';
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:18px;
+    }
+    .app{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{font-size:20px;color:#e6f0ff;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{
+      background:transparent;border:1px solid var(--tile-border);padding:8px 12px;border-radius:10px;color:var(--muted);
+      cursor:pointer;backdrop-filter:blur(4px)
+    }
+    .btn.primary{
+      background:linear-gradient(90deg,var(--accent),#60b3ff);
+      color:#021428;border-color:transparent;font-weight:700;
+      box-shadow:0 6px 18px rgba(87,163,255,0.12);
+    }
+    .panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:14px;border:1px solid rgba(255,255,255,0.03)}
+    .layout{display:flex;gap:16px;margin-top:12px}
+    .col{flex:1;min-height:360px}
+    .grid{
+      display:grid;
+      gap:12px;
+      grid-auto-rows:56px;
+      grid-template-columns:1fr;  
+    }
+    .tile{
+      background:var(--tile-bg);border-radius:10px;padding:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);
+      cursor:pointer;text-align:center;font-weight:700;user-select:none;border:1px solid var(--tile-border);
+      color:#eaf6ff;display:flex;align-items:center;justify-content:center;font-size:15px;transition:transform 180ms cubic-bezier(.2,.9,.2,1),box-shadow 180ms;
+    }
+    .tile:active{transform:scale(0.98)}
+    .tile.left-active{box-shadow:0 8px 26px rgba(87,163,255,0.12);transform:translateY(-6px)}
+    .tile.right-active{box-shadow:0 8px 26px rgba(125,227,168,0.12);transform:translateY(-6px)}
+    .tile.matched{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#021428;box-shadow:0 8px 30px rgba(92,200,150,0.18);transform:scale(1.02)}
+    .tile.shake{animation:shake 420ms}
+    @keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}100%{transform:translateX(0)}}
+
+    .sidebar{width:340px}
+    textarea{width:100%;height:160px;border-radius:10px;padding:10px;border:1px solid rgba(255,255,255,0.03);background:rgba(0,0,0,0.25);color:var(--muted);resize:vertical}
+    .small{font-size:13px;color:var(--muted)}
+    .stats{display:flex;gap:12px;align-items:center}
+    .score{font-size:22px;font-weight:800;color:#eafff7}
+    .timer{font-size:16px;color:#d8f3ff}
+    .meta{display:flex;gap:8px;align-items:center}
+
+    #particleCanvas{position:fixed;left:0;top:0;pointer-events:none;z-index:2200}
+    .floating-point{
+      position:fixed;left:0;top:0;pointer-events:none;font-weight:800;color:#bfffe6;text-shadow:0 4px 18px rgba(0,0,0,0.6);z-index:2220;
+    }
+
+    .overlay{
+      position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(2,6,23,0.6),rgba(2,6,23,0.8));z-index:2300;
+      opacity:0;pointer-events:none;transition:opacity 220ms;
+    }
+    .overlay.show{opacity:1;pointer-events:auto}
+    .card{
+      background:linear-gradient(180deg,#061426,#07182a);padding:22px;border-radius:14px;border:1px solid rgba(255,255,255,0.04);
+      text-align:center;color:var(--muted);min-width:320px;
+    }
+    .card h2{color:#e9fbff;margin:0 0 8px 0}
+    .card p{margin:6px 0 14px 0;color:#bddff8}
+
+    .hint{
+      position:fixed;left:50%;transform:translateX(-50%);bottom:30px;background:linear-gradient(90deg,#0b1b2a,#082031);padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);color:var(--muted);z-index:2250;
+      box-shadow:0 6px 26px rgba(4,8,20,0.6)
+    }
+
+    .points-anim{
+      position:absolute;font-size:14px;font-weight:800;color:#e6ffee;pointer-events:none;text-shadow:0 6px 22px rgba(0,0,0,0.6)
+    }
+
+    @media (max-width:980px){.layout{flex-direction:column}.sidebar{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>女义词改改对</h1>
+      <div class="controls">
+        <div class="stats">
+          <div class="score">分数: <span id="score">0</span></div>
+          <div class="timer" id="timerWrap">计时: <span id="timer">--:--</span></div>
+        </div>
+        <div class="meta">
+          <select id="difficulty" class="btn" title="难度">
+            <option value="easy">简单（4对）</option>
+            <option value="medium">中等（6对）</option>
+            <option value="hard">困难（8对）</option>
+          </select>
+          <select id="mode" class="btn" title="模式">
+            <option value="relax">休闲（无限时）</option>
+            <option value="challenge">计时挑战</option>
+          </select>
+          <button class="btn primary" id="startBtn">开始</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="col panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="small">连击 x<span id="comboDisplay">1</span></div>
+          <div class="small" id="progressText">进度 0/0</div>
+        </div>
+
+        <div style="display:flex;gap:12px">
+          <div style="flex:1">
+            <div class="small" style="margin-bottom:8px;color:#cfe9ff">左列</div>
+            <div id="leftGrid" class="grid"></div>
+          </div>
+          <div style="flex:1">
+            <div class="small" style="margin-bottom:8px;color:#cfe9ff">右列</div>
+            <div id="rightGrid" class="grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="color:#eaf8ff">编辑近义词对（每行用逗号分隔）</strong>
+          <button class="btn" id="applyPairs">应用</button>
+        </div>
+        <textarea id="pairsInput">高兴,快乐
+又当又立,又阉又爹
+妇女节,女权节
+nmd/cnm,牠爹的/骟你爹
+motherfucker,dickcutter
+西八,走帕
+渣男,凑骟货
+cunt,hog（被骟公猪）
+长发,蛋白质头巾
+男人,屌畜/点染/公畜/y畜
+牛逼,蒂/太蒂了
+装逼/撕逼,装屌/撕屌
+白嫖,白拿/零元购
+奶头乐,龟头乐
+英雄,英雌/英娥
+嫉妒,男疾男户/愱忮[zhì]
+婚女,婚虜</textarea>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="shuffleBtn">重新洗牌</button>
+          <button class="btn" id="resetBtn">重置分数</button>
+          <button class="btn" id="exportBtn">导出对</button>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.02)" />
+        <div class="small">提示：先点左侧，再点右侧；连续正确可获得连击加成；错误会短暂显示正确搭档以帮助记忆。</div>
+      </div>
+    </div>
+
+    <canvas id="particleCanvas"></canvas>
+    <div id="floatingPointsContainer"></div>
+
+    <div id="hint" class="hint" style="display:none"></div>
+
+    <div id="overlay" class="overlay">
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+        <h2 id="overlayTitle">提示</h2>
+        <p id="overlayMsg">这是信息</p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
+          <button class="btn" id="replayBtn">再来一局</button>
+          <button class="btn primary" id="closeOverlayBtn">继续</button>
+        </div>
+      </div>
+    </div>
+
+    <footer style="margin-top:14px;text-align:center;color:#97b8d9">试试看高连击</footer>
+  </div>
+
+  <script>
+    // 状态
+    let pairs = [];
+    let leftItems = [];
+    let rightItems = [];
+    let matchedLeft = new Set();
+    let matchedRight = new Set();
+    let selectedLeft = null;
+    let selectedRight = null;
+    let score = 0;
+    let combo = 0;
+    let comboTimer = null;
+    let gameTimer = null;
+    let timeRemaining = 0;
+    let pairsMapLeft = new Map();
+    let pairsMapRight = new Map();
+
+    // 初始化音频上下文并复用
+    let audioCtx = null;
+    function ensureAudioCtx(){
+      if(!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if(audioCtx.state === 'suspended'){
+        audioCtx.resume().catch(()=>{});
+      }
+    }
+
+    function playTone(freq, duration, type='sine', vol=0.12){
+      ensureAudioCtx();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = 0.00001;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+      o.stop(audioCtx.currentTime + duration + 0.02);
+    }
+
+    function playSuccessSound(localCombo){
+      const base = 700 + Math.max(0, localCombo * 40);
+      playTone(base, 0.18, 'sine', 0.14);
+    }
+    function playFailSound(){
+      playTone(220, 0.22, 'square', 0.09);
+    }
+
+    // 粒子
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    function resizeCanvas(){
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function emitAt(x,y,color,count,force){
+      for(let i=0;i<count;i++){
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * force;
+        particles.push({
+          x,y,
+          vx:Math.cos(angle) * speed,
+          vy:Math.sin(angle) * speed,
+          life:40 + Math.floor(Math.random()*30),
+          age:0,
+          size:Math.random()*3 + 1.2,
+          color
+        });
+      }
+    }
+
+    function tickParticles(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let i=particles.length-1;i>=0;i--){
+        const p = particles[i];
+        p.age++;
+        p.vy += 0.18;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.size *= 0.985;
+        const alpha = Math.max(0, 1 - p.age / p.life);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        if(p.age > p.life) particles.splice(i,1);
+      }
+      requestAnimationFrame(tickParticles);
+    }
+    tickParticles();
+
+    // 工具
+    function $(id){return document.getElementById(id)}
+    function shuffle(a){
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+
+    function parsePairsFromText(text){
+      const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+      const out = [];
+      for(const ln of lines){
+        const idx = ln.indexOf(',');
+        if(idx > -1){
+          const a = ln.slice(0, idx).trim();
+          const b = ln.slice(idx + 1).trim();
+          if(a && b) out.push([a, b]);
+        }
+      }
+      return out;
+    }
+
+    function buildMaps(use){
+      pairsMapLeft.clear();
+      pairsMapRight.clear();
+      for(const p of use){
+        pairsMapLeft.set(p[0], p[1]);
+        pairsMapRight.set(p[1], p[0]);
+      }
+    }
+
+    function buildGrids(){
+      const leftGrid = $('leftGrid');
+      const rightGrid = $('rightGrid');
+      leftGrid.innerHTML = '';
+      rightGrid.innerHTML = '';
+
+      leftItems.forEach((t,i)=>{
+        const el = document.createElement('div');
+        el.className = 'tile';
+        el.textContent = t;
+        el.dataset.idx = i;
+        el.dataset.side = 'left';
+        if(matchedLeft.has(i)) el.classList.add('matched');
+        if(selectedLeft === i) el.classList.add('left-active');
+        el.addEventListener('click', onLeftClick);
+        leftGrid.appendChild(el);
+      });
+
+      rightItems.forEach((t,i)=>{
+        const el = document.createElement('div');
+        el.className = 'tile';
+        el.textContent = t;
+        el.dataset.idx = i;
+        el.dataset.side = 'right';
+        if(matchedRight.has(i)) el.classList.add('matched');
+        if(selectedRight === i) el.classList.add('right-active');
+        el.addEventListener('click', onRightClick);
+        rightGrid.appendChild(el);
+      });
+
+      updateProgressText();
+    }
+
+    function updateProgressText(){
+      $('progressText').textContent = `进度 ${matchedLeft.size}/${leftItems.length}`;
+    }
+
+    // 游戏逻辑
+    function startGame(){
+      matchedLeft = new Set();
+      matchedRight = new Set();
+      selectedLeft = null;
+      selectedRight = null;
+      score = 0;
+      combo = 0;
+      $('score').textContent = score;
+      $('comboDisplay').textContent = 1;
+
+      const text = $('pairsInput').value.trim();
+      pairs = parsePairsFromText(text);
+      const diff = $('difficulty').value;
+      let count = 6;
+      if(diff === 'easy') count = 4;
+      else if(diff === 'medium') count = 6;
+      else count = 8;
+      const use = shuffle(pairs.slice()).slice(0, Math.min(count, pairs.length));
+      buildMaps(use);
+
+      leftItems = use.map(p=>p[0]);
+      rightItems = shuffle(use.map(p=>p[1]));
+      buildGrids();
+
+      if($('mode').value === 'challenge'){
+        if(diff === 'easy') timeRemaining = 60;
+        else if(diff === 'medium') timeRemaining = 45;
+        else timeRemaining = 30;
+        startTimer();
+      } else {
+        stopTimer();
+        $('timer').textContent = '--:--';
+      }
+    }
+
+    function startTimer(){
+      stopTimer();
+      updateTimerDisplay();
+      gameTimer = setInterval(()=>{
+        timeRemaining--;
+        if(timeRemaining <= 0){
+          stopTimer();
+          showOverlay('时间到', `你的得分： ${score}`, false);
+        }
+        updateTimerDisplay();
+      }, 1000);
+    }
+    function stopTimer(){
+      if(gameTimer) clearInterval(gameTimer);
+      gameTimer = null;
+    }
+    function updateTimerDisplay(){
+      const mm = String(Math.floor(timeRemaining / 60)).padStart(2, '0');
+      const ss = String(timeRemaining % 60).padStart(2, '0');
+      $('timer').textContent = mm + ':' + ss;
+    }
+
+    function onLeftClick(e){
+      const idx = Number(e.currentTarget.dataset.idx);
+      if(matchedLeft.has(idx)) return;
+      if(selectedLeft === idx){
+        selectedLeft = null;
+      } else {
+        selectedLeft = idx;
+      }
+      buildGrids();
+      tryMatch();
+    }
+    function onRightClick(e){
+      const idx = Number(e.currentTarget.dataset.idx);
+      if(matchedRight.has(idx)) return;
+      if(selectedRight === idx){
+        selectedRight = null;
+      } else {
+        selectedRight = idx;
+      }
+      buildGrids();
+      tryMatch();
+    }
+
+    function tryMatch(){
+      if(selectedLeft === null || selectedRight === null) return;
+      const leftWord = leftItems[selectedLeft];
+      const rightWord = rightItems[selectedRight];
+      const expected = pairsMapLeft.get(leftWord);
+
+      if(expected === rightWord){
+        // 成功
+        matchedLeft.add(selectedLeft);
+        matchedRight.add(selectedRight);
+
+        const leftEl = document.querySelector('#leftGrid [data-idx="'+ selectedLeft +'"]');
+        const rightEl = document.querySelector('#rightGrid [data-idx="'+ selectedRight +'"]');
+
+        // 进度相关增强粒子
+        const progress = matchedLeft.size / leftItems.length;
+        let baseCount = 36;
+        let baseForce = 6;
+        if(progress > 0.5) { baseCount = 60; baseForce = 8; }
+        if(progress > 0.9) { baseCount = 120; baseForce = 12; }
+
+        // 计算粒子位置
+        const rectL = leftEl.getBoundingClientRect();
+        const rectR = rightEl.getBoundingClientRect();
+        const x = (rectL.left + rectR.left + rectL.width + rectR.width) / 4;
+        const y = (rectL.top + rectL.bottom + rectR.top + rectR.bottom) / 4;
+
+        emitAt(x, y, 'rgba(125,227,168,1)', baseCount, baseForce);
+        playSuccessSound(combo);
+
+        combo++;
+        if(comboTimer) clearTimeout(comboTimer);
+        comboTimer = setTimeout(()=>{
+          combo = 0;
+          $('comboDisplay').textContent = 1;
+        }, 2600);
+
+        const gained = 12 * (1 + Math.floor(combo / 3));
+        score += gained;
+        $('score').textContent = score;
+        $('comboDisplay').textContent = combo || 1;
+
+        showFloatingPoints(x, y, '+' + gained);
+
+        selectedLeft = null;
+        selectedRight = null;
+        buildGrids();
+
+        if(matchedLeft.size >= leftItems.length){
+          showOverlay('全部完成', `恭喜！得分 ${score}`, true);
+        }
+      } else {
+        // 失败反馈
+        const leftEl = document.querySelector('#leftGrid [data-idx="'+ selectedLeft +'"]');
+        const rightEl = document.querySelector('#rightGrid [data-idx="'+ selectedRight +'"]');
+
+        leftEl.classList.add('shake');
+        rightEl.classList.add('shake');
+        playFailSound();
+
+        // 扣分与清连击
+        combo = 0;
+        $('comboDisplay').textContent = 1;
+        score = Math.max(0, score - 3);
+        $('score').textContent = score;
+
+        // 暂时显示正确配对，帮助记忆
+        const correct = pairsMapLeft.get(leftItems[selectedLeft]);
+        showHint(`"${leftItems[selectedLeft]}" 的正确搭档是 "${correct}"`, 900);
+
+        setTimeout(()=>{
+          leftEl.classList.remove('shake');
+          rightEl.classList.remove('shake');
+        }, 420);
+
+        // 小概率打乱右列中两个未配对项，增加趣味性
+        if(Math.random() < 0.28){
+          const candidates = [];
+          rightItems.forEach((_, i) => {
+            if(!matchedRight.has(i) && i !== selectedRight) candidates.push(i);
+          });
+          if(candidates.length >= 1){
+            const a = candidates[Math.floor(Math.random() * candidates.length)];
+            const b = selectedRight;
+            const tmp = rightItems[a]; rightItems[a] = rightItems[b]; rightItems[b] = tmp;
+          }
+        }
+
+        selectedLeft = null;
+        selectedRight = null;
+        buildGrids();
+      }
+    }
+
+    // 浮动分数
+    function showFloatingPoints(x, y, text){
+      const container = document.getElementById('floatingPointsContainer');
+      const el = document.createElement('div');
+      el.className = 'points-anim';
+      el.style.left = (x - 20) + 'px';
+      el.style.top = (y - 20) + 'px';
+      el.textContent = text;
+      container.appendChild(el);
+      let start = null;
+      const dur = 900;
+      function frame(ts){
+        if(!start) start = ts;
+        const t = ts - start;
+        const p = Math.min(1, t / dur);
+        el.style.transform = 'translateY(' + (-p * 60) + 'px) scale(' + (1 + 0.2 * p) + ')';
+        el.style.opacity = String(1 - p);
+        if(p < 1) requestAnimationFrame(frame);
+        else el.remove();
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // 提示栏
+    function showHint(msg, ms){
+      const hint = $('hint');
+      hint.textContent = msg;
+      hint.style.display = 'block';
+      setTimeout(()=>{ hint.style.display = 'none'; }, ms || 1200);
+    }
+
+    // 浮层提示
+    function showOverlay(title, msg, isWin){
+      const overlay = $('overlay');
+      $('overlayTitle').textContent = title;
+      $('overlayMsg').textContent = msg;
+      overlay.classList.add('show');
+      if(isWin){
+        emitAt(window.innerWidth / 2, window.innerHeight / 2, 'rgba(125,227,168,1)', 200, 16);
+      } else {
+        emitAt(window.innerWidth / 2, window.innerHeight / 2, 'rgba(87,163,255,1)', 88, 8);
+      }
+    }
+    $('closeOverlayBtn').addEventListener('click', ()=>{ $('overlay').classList.remove('show'); });
+    $('replayBtn').addEventListener('click', ()=>{
+      $('overlay').classList.remove('show');
+      startGame();
+    });
+
+    // 导出
+    $('exportBtn').addEventListener('click', ()=>{
+      const text = $('pairsInput').value.trim();
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pairs.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // 交互按钮
+    $('startBtn').addEventListener('click', ()=>{ startGame(); });
+    $('applyPairs').addEventListener('click', ()=>{ startGame(); });
+    $('shuffleBtn').addEventListener('click', ()=>{
+      leftItems = shuffle(leftItems);
+      rightItems = shuffle(rightItems);
+      buildGrids();
+    });
+    $('resetBtn').addEventListener('click', ()=>{
+      score = 0; combo = 0;
+      $('score').textContent = 0; $('comboDisplay').textContent = 1;
+    });
+
+    // 初始化
+    (function init(){
+      // 预设默认并开始
+      startGame();
+      // 触发音频授权：在用户第一次点击任何按钮时恢复 audio
+      ['startBtn','applyPairs','shuffleBtn','resetBtn','exportBtn'].forEach(id=>{
+        const el = $(id);
+        el.addEventListener('click', ()=>{ ensureAudioCtx(); }, { once:true });
+      });
+    })();
+  </script>
+</body>
+</html>
